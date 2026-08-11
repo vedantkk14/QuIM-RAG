@@ -1,0 +1,14 @@
+python -m django --version --> to check django version
+
+django-admin startproject core mysite --> This will create a directory 'core' with a project called 'mysite' inside. (only runs once)
+
+python manage.py startapp home --> this creates a application the consists of a Python packages that follows a certain convention.
+
+python manage.py runserver --> to run the django code.
+
+python manage.py makemigrations --> 
+python manage.py migrate --> 
+
+python manage.py shell --> to open django shell
+
+python manage.py createsuperuser
