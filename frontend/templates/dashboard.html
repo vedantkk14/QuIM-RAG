@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Telemetry Dashboard | QuIM-RAG{% endblock %}
+{% block breadcrumb %}Telemetry Dashboard{% endblock %}
+
+{% block extra_head %}
+<style>
+    .page-header-block {
+        margin-bottom: 28px;
+    }
+
+    .page-title {
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+    }
+
+    .page-sub {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin-top: 4px;
+    }
+
+    /* Stats Grid */
+    .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 28px;
+    }
+
+    .metric-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-muted);
+        border-radius: var(--radius-md);
+        padding: 20px;
+        transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .metric-card:hover {
+        border-color: var(--border-regular);
+        background-color: var(--bg-card-hover);
+    }
+
+    .metric-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+
+    .metric-title {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+    }
+
+    .metric-value {
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
+        line-height: 1;
+    }
+
+    .metric-value.success { color: var(--status-success); }
+    .metric-value.warning { color: var(--status-warning); }
+    .metric-value.danger { color: var(--status-danger); }
+    .metric-value.info { color: var(--status-info); }
+
+    /* Breakdown Section */
+    .breakdown-row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .breakdown-item {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--border-muted);
+        padding: 8px 14px;
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .breakdown-type {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .breakdown-count {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-primary);
+        font-family: var(--font-mono);
+    }
+
+    /* Table Styles */
+    .table-container {
+        overflow-x: auto;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    thead th {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border-muted);
+        background: rgba(0, 0, 0, 0.15);
+    }
+
+    tbody td {
+        padding: 12px 16px;
+        font-size: 13px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        color: var(--text-secondary);
+        transition: background 0.15s;
+    }
+
+    tbody tr:hover td {
+        background: rgba(255, 255, 255, 0.02);
+        color: var(--text-primary);
+    }
+
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 8px;
+        border-radius: var(--radius-sm);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-family: var(--font-mono);
+    }
+
+    .badge-processed, .badge-completed {
+        background: var(--status-success-bg);
+        color: var(--status-success);
+        border: 1px solid var(--status-success-border);
+    }
+
+    .badge-processing, .badge-started {
+        background: var(--status-info-bg);
+        color: var(--status-info);
+        border: 1px solid var(--status-info-border);
+    }
+
+    .badge-uploaded {
+        background: var(--status-warning-bg);
+        color: var(--status-warning);
+        border: 1px solid var(--status-warning-border);
+    }
+
+    .badge-failed {
+        background: var(--status-danger-bg);
+        color: var(--status-danger);
+        border: 1px solid var(--status-danger-border);
+    }
+
+    .text-mono {
+        font-family: var(--font-mono);
+        font-size: 12px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 40px 24px;
+        color: var(--text-muted);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-body">
+    <div class="page-header-block">
+        <h1 class="page-title">Pipeline Telemetry</h1>
+        <p class="page-sub">Document parsing, cleaning & semantic chunking overview</p>
+    </div>
+
+    <!-- Telemetry Metrics Cards -->
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <div class="metric-header">
+                <span class="metric-title">Total Documents</span>
+            </div>
+            <div class="metric-value">{{ total_docs }}</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">
+                <span class="metric-title">Processed</span>
+            </div>
+            <div class="metric-value success">{{ processed_docs }}</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">
+                <span class="metric-title">In Pipeline</span>
+            </div>
+            <div class="metric-value warning">{{ processing_docs }}</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">
+                <span class="metric-title">Failed</span>
+            </div>
+            <div class="metric-value danger">{{ failed_docs }}</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">
+                <span class="metric-title">Chunks</span>
+            </div>
+            <div class="metric-value info">{{ total_chunks }}</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">
+                <span class="metric-title">Total Tokens</span>
+            </div>
+            <div class="metric-value text-mono" style="font-size: 24px;">{{ total_tokens|floatformat:0 }}</div>
+        </div>
+    </div>
+
+    <!-- Source Format Breakdown -->
+    {% if source_breakdown %}
+    <div class="card" style="margin-bottom: 24px;">
+        <div style="margin-bottom: 12px; font-size: 13px; font-weight: 600; color: var(--text-primary);">
+            Corpus Breakdown by Format
+        </div>
+        <div class="breakdown-row">
+            {% for item in source_breakdown %}
+            <div class="breakdown-item">
+                <span class="breakdown-type">{{ item.source_type }}</span>
+                <span class="breakdown-count">{{ item.count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Pipeline Audit Activity -->
+    <div class="card">
+        <div style="margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
+            <div style="font-size: 14px; font-weight: 600; color: var(--text-primary);">
+                Recent Pipeline Stage Activity
+            </div>
+        </div>
+
+        {% if recent_logs %}
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Document</th>
+                        <th>Stage</th>
+                        <th>Status</th>
+                        <th>Duration</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs %}
+                    <tr>
+                        <td style="color: var(--text-primary); font-weight: 500;">
+                            {{ log.document.title|truncatechars:45 }}
+                        </td>
+                        <td>{{ log.get_stage_display }}</td>
+                        <td><span class="badge badge-{{ log.status }}">{{ log.status }}</span></td>
+                        <td class="text-mono">{% if log.duration_seconds %}{{ log.duration_seconds|floatformat:2 }}s{% else %}—{% endif %}</td>
+                        <td style="font-size: 12px; color: var(--text-muted);">{{ log.created_at|timesince }} ago</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div style="font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">No Activity</div>
+            <p style="font-size: 13px; color: var(--text-muted);">Upload a document on the Documents page to trigger the processing pipeline.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

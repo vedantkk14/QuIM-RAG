@@ -1,0 +1,806 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}QuIM-RAG Platform{% endblock %}</title>
+    <meta name="description" content="QuIM-RAG — Adaptive Retrieval-Augmented Generation Platform">
+    
+    <!-- Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    {% block extra_head %}{% endblock %}
+
+    <style>
+        :root {
+            /* Ultra-Sophisticated Monochromatic & Muted Charcoal Palette */
+            --bg-base: #0c0d11;
+            --bg-sidebar: #111319;
+            --bg-card: #161822;
+            --bg-card-hover: #1c1f2d;
+            --bg-input: #12141c;
+            --bg-subtle: rgba(255, 255, 255, 0.03);
+            
+            /* Precision Borders */
+            --border-muted: rgba(255, 255, 255, 0.06);
+            --border-regular: rgba(255, 255, 255, 0.1);
+            --border-hover: rgba(255, 255, 255, 0.18);
+            
+            /* Typography Colors */
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            /* Muted Studio Accents (No harsh neon/bright colors) */
+            --accent-primary: #818cf8;
+            --accent-subtle: rgba(129, 140, 248, 0.12);
+            --accent-border: rgba(129, 140, 248, 0.28);
+            
+            /* Low-Saturation Status Colors */
+            --status-success: #34d399;
+            --status-success-bg: rgba(52, 211, 153, 0.08);
+            --status-success-border: rgba(52, 211, 153, 0.22);
+            
+            --status-warning: #fbbf24;
+            --status-warning-bg: rgba(251, 191, 36, 0.08);
+            --status-warning-border: rgba(251, 191, 36, 0.22);
+            
+            --status-danger: #f87171;
+            --status-danger-bg: rgba(248, 113, 113, 0.08);
+            --status-danger-border: rgba(248, 113, 113, 0.22);
+            
+            --status-info: #60a5fa;
+            --status-info-bg: rgba(96, 165, 250, 0.08);
+            --status-info-border: rgba(96, 165, 250, 0.22);
+            
+            /* Layout & Spacing */
+            --sidebar-width: 250px;
+            --sidebar-collapsed-width: 70px;
+            --header-height: 64px;
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --radius-xl: 18px;
+            --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            line-height: 1.5;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* ── Dynamic Sidebar ────────────────────────────────────────── */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-muted);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; left: 0; bottom: 0;
+            z-index: 100;
+            transition: width 0.25s var(--ease-out);
+        }
+
+        .sidebar.collapsed {
+            width: var(--sidebar-collapsed-width);
+        }
+
+        .sidebar-header {
+            height: var(--header-height);
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-muted);
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .brand-logo {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-regular);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .brand-info {
+            display: flex;
+            flex-direction: column;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+
+        .sidebar.collapsed .brand-info {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-8px);
+        }
+
+        .brand-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
+        }
+
+        .brand-sub {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 500;
+        }
+
+        .toggle-btn {
+            background: transparent;
+            border: 1px solid var(--border-muted);
+            color: var(--text-muted);
+            width: 28px;
+            height: 28px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .toggle-btn:hover {
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            border-color: var(--border-regular);
+        }
+
+        .sidebar.collapsed .toggle-btn svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 16px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-section {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            padding: 8px 12px 4px;
+            white-space: nowrap;
+            transition: opacity 0.2s;
+        }
+
+        .sidebar.collapsed .nav-section {
+            opacity: 0;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            transition: all 0.15s;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+
+        .nav-link:hover {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+        }
+
+        .nav-link.active {
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--text-primary);
+            border-color: var(--border-regular);
+            font-weight: 600;
+        }
+
+        .nav-icon {
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: var(--text-muted);
+            transition: color 0.15s;
+        }
+
+        .nav-link:hover .nav-icon,
+        .nav-link.active .nav-icon {
+            color: var(--text-primary);
+        }
+
+        .sidebar.collapsed .nav-label {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-8px);
+        }
+
+        .sidebar-footer {
+            padding: 14px;
+            border-top: 1px solid var(--border-muted);
+        }
+
+        .system-pill {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-muted);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sidebar.collapsed .system-pill {
+            justify-content: center;
+            padding: 10px 0;
+        }
+
+        .sidebar.collapsed .system-text {
+            display: none;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--status-success);
+            flex-shrink: 0;
+        }
+
+        .system-text {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* ── Main Content Area & Top Header ────────────────────────── */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            min-height: 100vh;
+            transition: margin-left 0.25s var(--ease-out);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.collapsed ~ .main-content {
+            margin-left: var(--sidebar-collapsed-width);
+        }
+
+        .top-navbar {
+            height: var(--header-height);
+            background: rgba(12, 13, 17, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-muted);
+            padding: 0 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 90;
+        }
+
+        .breadcrumb {
+            font-size: 13px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .breadcrumb span {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-chip {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-muted);
+            color: var(--text-secondary);
+            padding: 5px 12px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-family: var(--font-mono);
+        }
+
+        .page-body {
+            padding: 32px;
+            flex: 1;
+            max-width: 1320px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* ── Reusable Component Design System ──────────────────────── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-muted);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            transition: border-color 0.2s;
+        }
+
+        .card:hover {
+            border-color: var(--border-regular);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 9px 16px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 500;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.15s;
+            text-decoration: none;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: var(--text-primary);
+            color: #0c0d11;
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-muted);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--text-primary);
+            border-color: var(--border-regular);
+        }
+
+        .btn-danger {
+            background: var(--status-danger-bg);
+            color: var(--status-danger);
+            border: 1px solid var(--status-danger-border);
+        }
+
+        .btn-danger:hover {
+            background: rgba(248, 113, 113, 0.15);
+            color: #ffffff;
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+            border-radius: var(--radius-sm);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 24px; right: 24px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            background: #161822;
+            border: 1px solid var(--border-regular);
+            border-radius: var(--radius-md);
+            padding: 12px 16px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            animation: slideIn 0.25s var(--ease-out);
+            max-width: 380px;
+        }
+
+        .toast.success { border-left: 3px solid var(--status-success); }
+        .toast.error { border-left: 3px solid var(--status-danger); }
+        .toast.info { border-left: 3px solid var(--accent-primary); }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <a href="{% url 'dashboard' %}" class="sidebar-brand">
+                    <div class="brand-logo">Q</div>
+                    <div class="brand-info">
+                        <span class="brand-name">QuIM-RAG</span>
+                        <span class="brand-sub">Platform</span>
+                    </div>
+                </a>
+                <button class="toggle-btn" id="sidebar-toggle" title="Toggle Sidebar">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">Overview</div>
+                
+                <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                    <div class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+                    </div>
+                    <span class="nav-label">Telemetry</span>
+                </a>
+
+                <a href="{% url 'documents' %}" class="nav-link {% if request.resolver_match.url_name == 'documents' %}active{% endif %}">
+                    <div class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    </div>
+                    <span class="nav-label">Documents</span>
+                </a>
+
+                <a href="{% url 'chat' %}" class="nav-link {% if request.resolver_match.url_name == 'chat' %}active{% endif %}">
+                    <div class="nav-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </div>
+                    <span class="nav-label">Chat Engine</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="system-pill">
+                    <div class="status-dot"></div>
+                    <div class="system-text">Offline Indexing Active</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <header class="top-navbar">
+                <div class="breadcrumb">
+                    QuIM-RAG / <span>{% block breadcrumb %}Dashboard{% endblock %}</span>
+                </div>
+                <div class="header-meta">
+                    <div class="status-chip">all-MiniLM-L6-v2</div>
+                </div>
+            </header>
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Masterclass JS Functionality -->
+    <script>
+        // Sidebar Toggle Handler
+        document.addEventListener('DOMContentLoaded', () => {
+            const sidebar = document.getElementById('sidebar');
+            const toggleBtn = document.getElementById('sidebar-toggle');
+            if (sidebar && toggleBtn) {
+                const isCollapsed = localStorage.getItem('quim_sidebar_collapsed') === 'true';
+                if (isCollapsed) sidebar.classList.add('collapsed');
+
+                toggleBtn.addEventListener('click', () => {
+                    sidebar.classList.toggle('collapsed');
+                    localStorage.setItem('quim_sidebar_collapsed', sidebar.classList.contains('collapsed'));
+                });
+            }
+        });
+
+        // Toast Helper
+        function showToast(message, type = 'info') {
+            let container = document.getElementById('toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toast-container';
+                container.className = 'toast-container';
+                document.body.appendChild(container);
+            }
+
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.25s';
+                setTimeout(() => toast.remove(), 250);
+            }, 4000);
+        }
+
+        // Upload Helper
+        function initUpload() {
+            const area = document.getElementById('upload-area');
+            const input = document.getElementById('file-input');
+            if (!area || !input) return;
+
+            area.addEventListener('click', () => input.click());
+            area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('dragover'); });
+            area.addEventListener('dragleave', () => area.classList.remove('dragover'));
+            area.addEventListener('drop', (e) => {
+                e.preventDefault();
+                area.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) uploadFiles(e.dataTransfer.files);
+            });
+
+            input.addEventListener('change', () => {
+                if (input.files.length > 0) {
+                    uploadFiles(input.files);
+                    input.value = '';
+                }
+            });
+        }
+
+        async function uploadFiles(files) {
+            for (const file of files) {
+                await uploadSingleFile(file);
+            }
+            loadDocuments();
+        }
+
+        async function uploadSingleFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            showToast(`Uploading "${file.name}"...`, 'info');
+
+            try {
+                const resp = await fetch('/api/documents/upload/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-CSRFToken': getCSRFToken() },
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    if (data.status === 'processed') {
+                        showToast(`"${data.title}" processed — ${data.chunk_count} chunks`, 'success');
+                    } else if (data.status === 'failed') {
+                        showToast(`"${data.title}" processing failed: ${data.error_message}`, 'error');
+                    } else {
+                        showToast(`"${data.title}" uploaded`, 'success');
+                    }
+                } else {
+                    showToast(data.error || 'Upload failed', 'error');
+                }
+            } catch (err) {
+                showToast(`Upload error: ${err.message}`, 'error');
+            }
+        }
+
+        // Documents List Loader
+        async function loadDocuments() {
+            const tbody = document.getElementById('doc-table-body');
+            const empty = document.getElementById('doc-empty');
+            if (!tbody) return;
+
+            try {
+                const resp = await fetch('/api/documents/');
+                const data = await resp.json();
+                const docs = data.documents || [];
+
+                if (docs.length === 0) {
+                    tbody.innerHTML = '';
+                    if (empty) empty.style.display = 'block';
+                    return;
+                }
+
+                if (empty) empty.style.display = 'none';
+
+                tbody.innerHTML = docs.map(doc => `
+                    <tr>
+                        <td style="color: var(--text-primary); font-weight: 500;">${escHtml(doc.title)}</td>
+                        <td><span class="badge-type">${escHtml(doc.source_type)}</span></td>
+                        <td><span class="badge badge-${doc.status}">${doc.status}</span></td>
+                        <td class="text-mono">${formatBytes(doc.file_size)}</td>
+                        <td>${doc.page_count ?? '—'}</td>
+                        <td style="font-weight: 500;">${doc.chunk_count}</td>
+                        <td style="font-size: 12px; color: var(--text-muted);">${formatDate(doc.uploaded_at)}</td>
+                        <td style="text-align: right;">
+                            <div style="display:inline-flex; gap:6px;">
+                                <button class="btn btn-ghost btn-sm" onclick="viewChunks(${doc.id})" title="Inspect Chunks">Inspect</button>
+                                <button class="btn btn-ghost btn-sm" onclick="reprocessDoc(${doc.id})" title="Reprocess">Reprocess</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteDoc(${doc.id}, '${escHtml(doc.title)}')" title="Delete">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                showToast(`Failed to load documents: ${err.message}`, 'error');
+            }
+        }
+
+        // View Chunks Modal Inspector
+        async function viewChunks(docId) {
+            const overlay = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const body = document.getElementById('modal-body');
+            if (!overlay || !body) return;
+
+            title.textContent = 'Loading chunks...';
+            body.innerHTML = '<div style="text-align:center;padding:40px;"><div class="processing-spinner"></div></div>';
+            overlay.classList.add('open');
+
+            try {
+                const resp = await fetch(`/api/documents/${docId}/`);
+                const doc = await resp.json();
+
+                title.textContent = `${doc.title} (${doc.chunks.length} chunks)`;
+
+                if (doc.chunks.length === 0) {
+                    body.innerHTML = '<div class="empty-state"><p>No chunks generated yet.</p></div>';
+                    return;
+                }
+
+                body.innerHTML = doc.chunks.map(chunk => `
+                    <div class="chunk-item">
+                        <div class="chunk-header">
+                            <span class="chunk-index">Chunk #${chunk.chunk_index}</span>
+                            <div class="chunk-meta">
+                                <span>${chunk.token_count} Tokens</span>
+                                <span>${chunk.char_count} Chars</span>
+                                ${chunk.start_page ? `<span>Page ${chunk.start_page}–${chunk.end_page || chunk.start_page}</span>` : ''}
+                            </div>
+                        </div>
+                        ${chunk.section_heading ? `<div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px; font-weight:600; font-family:var(--font-mono);">§ ${escHtml(chunk.section_heading)}</div>` : ''}
+                        <div class="chunk-content">${escHtml(chunk.content)}</div>
+                        ${chunk.metadata.key_terms && chunk.metadata.key_terms.length > 0 ? `
+                            <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+                                ${chunk.metadata.key_terms.slice(0, 6).map(t => `<span class="badge-term">${escHtml(t)}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `).join('');
+            } catch (err) {
+                body.innerHTML = `<div class="empty-state"><p>Error loading chunks: ${err.message}</p></div>`;
+            }
+        }
+
+        function closeModal() {
+            const overlay = document.getElementById('modal-overlay');
+            if (overlay) overlay.classList.remove('open');
+        }
+
+        // Delete & Reprocess Helpers
+        async function deleteDoc(docId, title) {
+            if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+            try {
+                const resp = await fetch(`/api/documents/${docId}/delete/`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': getCSRFToken() },
+                });
+                if (resp.ok) {
+                    showToast(`"${title}" deleted`, 'success');
+                    loadDocuments();
+                } else {
+                    showToast('Delete failed', 'error');
+                }
+            } catch (err) {
+                showToast(`Delete error: ${err.message}`, 'error');
+            }
+        }
+
+        async function reprocessDoc(docId) {
+            showToast('Reprocessing...', 'info');
+            try {
+                const resp = await fetch(`/api/documents/${docId}/reprocess/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCSRFToken() },
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    showToast(`"${data.title}" reprocessed — ${data.chunk_count} chunks`, 'success');
+                    loadDocuments();
+                } else {
+                    showToast('Reprocess failed', 'error');
+                }
+            } catch (err) {
+                showToast(`Reprocess error: ${err.message}`, 'error');
+            }
+        }
+
+        // Utility Methods
+        function getCSRFToken() {
+            const cookie = document.cookie.split(';').find(c => c.trim().startsWith('csrftoken='));
+            return cookie ? cookie.split('=')[1] : '';
+        }
+
+        function escHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatDate(isoStr) {
+            if (!isoStr) return '—';
+            const d = new Date(isoStr);
+            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initUpload();
+            if (document.getElementById('doc-table-body')) {
+                loadDocuments();
+            }
+            const overlay = document.getElementById('modal-overlay');
+            if (overlay) {
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) closeModal();
+                });
+            }
+        });
+    </script>
+    
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
