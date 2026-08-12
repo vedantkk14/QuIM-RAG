@@ -6,3 +6,7 @@ nltk>=3.9
 scikit-learn>=1.5
 tiktoken>=0.7
 lxml>=5.0
+faiss-cpu>=1.7
+google-genai>=1.0
+python-dotenv>=1.0
+numpy>=1.24

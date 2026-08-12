@@ -19,6 +19,7 @@ urlpatterns = [
 
     # API
     path("", include("documents.urls")),
+    path("", include("retrieval.urls")),
 ]
 
 # Serve media files in development

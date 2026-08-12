@@ -12,6 +12,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# Load .env file from project root
+load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env")
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -133,8 +137,19 @@ MEDIA_ROOT = DATA_DIR
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Ingestion pipeline settings
+# ── Ingestion Pipeline Settings ──────────────────────────────────
 CHUNK_MIN_TOKENS = 100
 CHUNK_MAX_TOKENS = 512
 SEMANTIC_SIMILARITY_THRESHOLD = 0.45
+
+# ── RAG Pipeline Settings ───────────────────────────────────────
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+FAISS_INDEX_PATH = DATA_DIR / "indexes" / "faiss_index.bin"
+FAISS_CHUNK_MAP_PATH = DATA_DIR / "indexes" / "chunk_map.json"
+
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "ollama")
+LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3:8b")
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+
+RAG_TOP_K = 5
+RAG_MAX_CONTEXT_TOKENS = 3000
