@@ -391,7 +391,7 @@
                 </div>
                 <div class="welcome-title">Neural Retrieval Engine</div>
                 <div class="welcome-desc">
-                    Ask questions about your uploaded documents. The system retrieves relevant passages and generates grounded answers with source citations.
+                    Ask questions about your uploaded documents. The system retrieves relevant passages and generates grounded answers dynamically with real-time source citations.
                 </div>
                 <div class="suggestion-chips">
                     <div class="suggestion-chip" onclick="useSuggestion(this)">Summarize the key findings</div>
@@ -446,7 +446,7 @@
         }
     }
 
-    // ── Send message ──────────────────────────────────────────
+    // ── Send message with Streaming SSE ───────────────────────
     async function sendMessage() {
         const query = inputEl.value.trim();
         if (!query || isQuerying) return;
@@ -459,14 +459,18 @@
         inputEl.value = '';
         inputEl.style.height = '24px';
 
-        // Show typing indicator
+        // Show typing indicator until metadata arrives
         const typingEl = appendTypingIndicator();
 
         isQuerying = true;
         sendBtn.disabled = true;
 
+        let assistantMsgEl = null;
+        let contentEl = null;
+        let rawAnswerText = '';
+
         try {
-            const resp = await fetch('/api/rag/query/', {
+            const resp = await fetch('/api/rag/query/stream/', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -475,20 +479,61 @@
                 body: JSON.stringify({ query }),
             });
 
-            const data = await resp.json();
+            if (!resp.ok) {
+                typingEl.remove();
+                appendMessage('assistant', 'Error communicating with server.');
+                return;
+            }
 
-            // Remove typing indicator
-            typingEl.remove();
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
 
-            if (resp.ok) {
-                appendAssistantMessage(data.answer, data.sources || [], data.retrieved_chunks || []);
-            } else {
-                const errorMsg = data.error || 'Something went wrong.';
-                const hint = data.hint ? `\n\n💡 ${data.hint}` : '';
-                appendMessage('assistant', errorMsg + hint);
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n\n');
+                buffer = lines.pop() || ''; // Keep trailing incomplete snippet in buffer
+
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed.startsWith('data: ')) continue;
+
+                    const jsonStr = trimmed.substring(6);
+                    try {
+                        const event = JSON.parse(jsonStr);
+
+                        if (event.type === 'metadata') {
+                            // Instant rendering of sources drawer & assistant message frame
+                            typingEl.remove();
+                            assistantMsgEl = createAssistantMessageContainer(event.sources, event.retrieved_chunks);
+                            contentEl = assistantMsgEl.querySelector('.msg-content');
+                        } else if (event.type === 'token') {
+                            if (!assistantMsgEl) {
+                                typingEl.remove();
+                                assistantMsgEl = createAssistantMessageContainer([], []);
+                                contentEl = assistantMsgEl.querySelector('.msg-content');
+                            }
+                            rawAnswerText += event.delta;
+                            contentEl.innerHTML = formatMarkdown(rawAnswerText);
+                            scrollToBottom();
+                        } else if (event.type === 'error') {
+                            if (typingEl && typingEl.parentNode) typingEl.remove();
+                            if (event.hint) {
+                                appendMessage('assistant', `Error: ${event.error}\n\n💡 ${event.hint}`);
+                            } else {
+                                appendMessage('assistant', `Error: ${event.error}`);
+                            }
+                        }
+                    } catch (e) {
+                        console.error('Error parsing SSE event:', e);
+                    }
+                }
             }
         } catch (err) {
-            typingEl.remove();
+            if (typingEl && typingEl.parentNode) typingEl.remove();
             appendMessage('assistant', `Network error: ${err.message}`);
         } finally {
             isQuerying = false;
@@ -497,34 +542,9 @@
         }
     }
 
-    // ── Render messages ───────────────────────────────────────
-    function appendMessage(role, text) {
-        const msgDiv = document.createElement('div');
-        msgDiv.className = `message ${role}`;
-
-        const avatarLabel = role === 'user' ? 'U' : 'Q';
-
-        msgDiv.innerHTML = `
-            <div class="msg-avatar">${avatarLabel}</div>
-            <div class="msg-body">
-                <div class="msg-content">${escHtml(text).replace(/\n/g, '<br>')}</div>
-            </div>
-        `;
-
-        messagesEl.appendChild(msgDiv);
-        scrollToBottom();
-        return msgDiv;
-    }
-
-    function appendAssistantMessage(answer, sources, chunks) {
+    function createAssistantMessageContainer(sources, chunks) {
         const msgDiv = document.createElement('div');
         msgDiv.className = 'message assistant';
-
-        // Format answer: convert [Source N] to styled spans and markdown-like bold
-        let formattedAnswer = escHtml(answer)
-            .replace(/\[Source\s+(\d+)\]/g, '<span class="source-ref">[Source $1]</span>')
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\n/g, '<br>');
 
         let sourcesHtml = '';
         if (sources && sources.length > 0) {
@@ -564,13 +584,41 @@
         msgDiv.innerHTML = `
             <div class="msg-avatar">Q</div>
             <div class="msg-body">
-                <div class="msg-content">${formattedAnswer}</div>
+                <div class="msg-content"></div>
                 ${sourcesHtml}
             </div>
         `;
 
         messagesEl.appendChild(msgDiv);
         scrollToBottom();
+        return msgDiv;
+    }
+
+    function formatMarkdown(text) {
+        if (!text) return '';
+        return escHtml(text)
+            .replace(/\[Source\s+(\d+)\]/g, '<span class="source-ref">[Source $1]</span>')
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\n/g, '<br>');
+    }
+
+    // ── Render user or static assistant message ───────────────
+    function appendMessage(role, text) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${role}`;
+
+        const avatarLabel = role === 'user' ? 'U' : 'Q';
+
+        msgDiv.innerHTML = `
+            <div class="msg-avatar">${avatarLabel}</div>
+            <div class="msg-body">
+                <div class="msg-content">${formatMarkdown(text)}</div>
+            </div>
+        `;
+
+        messagesEl.appendChild(msgDiv);
+        scrollToBottom();
+        return msgDiv;
     }
 
     function appendTypingIndicator() {

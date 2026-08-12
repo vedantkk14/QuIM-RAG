@@ -171,9 +171,9 @@ def document_list_api(request):
 
 @require_http_methods(["GET"])
 def document_detail_api(request, doc_id):
-    """Return document details with its chunks."""
+    """Return document details with its chunks and generated hypothetical questions."""
     doc = get_object_or_404(Document, id=doc_id)
-    chunks = doc.chunks.all()
+    chunks = doc.chunks.prefetch_related("hypothetical_questions").all()
 
     data = {
         "id": doc.id,
@@ -192,6 +192,7 @@ def document_detail_api(request, doc_id):
         "extra_metadata": doc.extra_metadata,
         "chunks": [
             {
+                "id": c.id,
                 "chunk_index": c.chunk_index,
                 "content": c.content,
                 "token_count": c.token_count,
@@ -200,6 +201,16 @@ def document_detail_api(request, doc_id):
                 "end_page": c.end_page,
                 "section_heading": c.section_heading,
                 "metadata": c.metadata,
+                "hypothetical_questions": [
+                    {
+                        "id": q.id,
+                        "question": q.question,
+                        "status": q.validation_status,
+                        "rejection_reason": q.rejection_reason,
+                        "model": q.generation_model,
+                    }
+                    for q in c.hypothetical_questions.all()
+                ],
             }
             for c in chunks
         ],

@@ -693,25 +693,55 @@
                     return;
                 }
 
-                body.innerHTML = doc.chunks.map(chunk => `
-                    <div class="chunk-item">
-                        <div class="chunk-header">
-                            <span class="chunk-index">Chunk #${chunk.chunk_index}</span>
-                            <div class="chunk-meta">
-                                <span>${chunk.token_count} Tokens</span>
-                                <span>${chunk.char_count} Chars</span>
-                                ${chunk.start_page ? `<span>Page ${chunk.start_page}–${chunk.end_page || chunk.start_page}</span>` : ''}
+                body.innerHTML = doc.chunks.map(chunk => {
+                    const questions = chunk.hypothetical_questions || [];
+                    const questionsHtml = questions.length > 0 ? `
+                        <div>
+                            <button class="q-toggle-btn" onclick="toggleChunkQuestions(this)">
+                                <span class="q-toggle-left">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                    <span>Hypothetical Questions</span>
+                                </span>
+                                <span class="q-count-badge">${questions.length} question${questions.length !== 1 ? 's' : ''}</span>
+                            </button>
+                            <div class="q-list-container" style="display:none;">
+                                ${questions.map((q, idx) => `
+                                    <div class="q-item-card">
+                                        <div class="q-item-text">
+                                            <span class="q-item-num">Q${idx + 1}.</span>${escHtml(q.question)}
+                                        </div>
+                                        <span class="badge ${q.status === 'accepted' ? 'badge-processed' : 'badge-failed'}" style="font-size:9px; padding:2px 5px; flex-shrink:0;">${escHtml(q.status)}</span>
+                                    </div>
+                                `).join('')}
                             </div>
                         </div>
-                        ${chunk.section_heading ? `<div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px; font-weight:600; font-family:var(--font-mono);">§ ${escHtml(chunk.section_heading)}</div>` : ''}
-                        <div class="chunk-content">${escHtml(chunk.content)}</div>
-                        ${chunk.metadata.key_terms && chunk.metadata.key_terms.length > 0 ? `
-                            <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
-                                ${chunk.metadata.key_terms.slice(0, 6).map(t => `<span class="badge-term">${escHtml(t)}</span>`).join('')}
+                    ` : `
+                        <div style="margin-top:10px; font-size:11px; color:var(--text-muted); font-style:italic;">
+                            No hypothetical questions generated yet. Run <code style="font-family:var(--font-mono); background:rgba(0,0,0,0.3); padding:1px 5px; border-radius:3px;">python manage.py generate_questions</code> to generate.
+                        </div>
+                    `;
+
+                    return `
+                        <div class="chunk-item">
+                            <div class="chunk-header">
+                                <span class="chunk-index">Chunk #${chunk.chunk_index}</span>
+                                <div class="chunk-meta">
+                                    <span>${chunk.token_count} Tokens</span>
+                                    <span>${chunk.char_count} Chars</span>
+                                    ${chunk.start_page ? `<span>Page ${chunk.start_page}–${chunk.end_page || chunk.start_page}</span>` : ''}
+                                </div>
                             </div>
-                        ` : ''}
-                    </div>
-                `).join('');
+                            ${chunk.section_heading ? `<div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px; font-weight:600; font-family:var(--font-mono);">§ ${escHtml(chunk.section_heading)}</div>` : ''}
+                            <div class="chunk-content">${escHtml(chunk.content)}</div>
+                            ${chunk.metadata.key_terms && chunk.metadata.key_terms.length > 0 ? `
+                                <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+                                    ${chunk.metadata.key_terms.slice(0, 6).map(t => `<span class="badge-term">${escHtml(t)}</span>`).join('')}
+                                </div>
+                            ` : ''}
+                            ${questionsHtml}
+                        </div>
+                    `;
+                }).join('');
             } catch (err) {
                 body.innerHTML = `<div class="empty-state"><p>Error loading chunks: ${err.message}</p></div>`;
             }
@@ -721,6 +751,15 @@
             const overlay = document.getElementById('modal-overlay');
             if (overlay) overlay.classList.remove('open');
         }
+
+        window.toggleChunkQuestions = function(btn) {
+            const list = btn.nextElementSibling;
+            if (list) {
+                const isHidden = list.style.display === 'none' || list.style.display === '';
+                list.style.display = isHidden ? 'flex' : 'none';
+                btn.classList.toggle('expanded', isHidden);
+            }
+        };
 
         // Delete & Reprocess Helpers
         async function deleteDoc(docId, title) {

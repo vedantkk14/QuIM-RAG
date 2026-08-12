@@ -147,9 +147,15 @@ EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 FAISS_INDEX_PATH = DATA_DIR / "indexes" / "faiss_index.bin"
 FAISS_CHUNK_MAP_PATH = DATA_DIR / "indexes" / "chunk_map.json"
 
-LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "ollama")
-LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3:8b")
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "groq")
+LLM_MODEL = os.environ.get("LLM_MODEL", "llama-3.3-70b-versatile")
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 
 RAG_TOP_K = 5
 RAG_MAX_CONTEXT_TOKENS = 3000
+
+# ── Question Generation Settings ────────────────────────────────
+QUESTION_GEN_MIN = 2
+QUESTION_GEN_MAX = 10
+QUESTION_MIN_LENGTH = 10
+QUESTION_MAX_LENGTH = 500
