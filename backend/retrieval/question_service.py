@@ -6,7 +6,8 @@ Ties together:
     - validate_questions (deterministic validation)
     - HypotheticalQuestion model (persistence)
 
-Handles per-chunk error isolation, idempotency, and progress reporting.
+Handles per-chunk error isolation, strict idempotency (skips already-processed chunks),
+and progress reporting.
 """
 
 import logging
@@ -26,17 +27,11 @@ class QuestionService:
     """
     Orchestrates hypothetical question generation for document chunks.
 
+    Incremental and idempotent: skips chunks that already have generated questions.
+
     Usage:
         service = QuestionService()
         stats = service.process_all_chunks()
-        # stats = {
-        #     "chunks_processed": 250,
-        #     "questions_generated": 1186,
-        #     "questions_accepted": 1142,
-        #     "questions_rejected": 44,
-        #     "failed_chunks": 3,
-        #     "skipped_chunks": 0,
-        # }
     """
 
     def __init__(self):
@@ -49,7 +44,7 @@ class QuestionService:
         progress_callback=None,
     ) -> dict:
         """
-        Generate questions for all valid chunks.
+        Generate questions for unprocessed document chunks.
 
         Args:
             force: If True, delete existing questions and regenerate.
@@ -75,19 +70,44 @@ class QuestionService:
             logger.warning("No valid chunks found for question generation.")
             return self._empty_stats()
 
+        # ── Find chunks that already have generated questions ──
+        existing_chunk_ids = set()
+        if not force:
+            existing_chunk_ids = set(
+                HypotheticalQuestion.objects.filter(
+                    chunk_id__in=[c.id for c in chunks]
+                ).values_list("chunk_id", flat=True).distinct()
+            )
+
+        already_processed = len(existing_chunk_ids)
+        new_chunks_count = len(chunks) - already_processed if not force else len(chunks)
+
         stats = {
             "chunks_total": len(chunks),
+            "chunks_already_processed": already_processed,
+            "chunks_new": new_chunks_count,
             "chunks_processed": 0,
-            "chunks_skipped": 0,
+            "chunks_skipped": already_processed,
             "chunks_failed": 0,
             "questions_generated": 0,
+            "questions_created": 0,
             "questions_accepted": 0,
             "questions_rejected": 0,
             "failed_chunk_ids": [],
             "duration_seconds": 0,
         }
 
+        # If no new chunks need processing and not force mode, return early
+        if not force and new_chunks_count == 0:
+            stats["duration_seconds"] = round(time.time() - start_time, 2)
+            logger.info("All chunks already have generated questions. Skipping generation.")
+            return stats
+
         for i, chunk in enumerate(chunks):
+            # Skip chunks that already have questions (when not in force mode)
+            if not force and chunk.id in existing_chunk_ids:
+                continue
+
             if progress_callback:
                 progress_callback(i, len(chunks), chunk)
 
@@ -95,10 +115,11 @@ class QuestionService:
                 chunk_result = self.process_chunk(chunk, force=force)
 
                 if chunk_result["skipped"]:
-                    stats["chunks_skipped"] += 1
+                    pass  # already counted
                 else:
                     stats["chunks_processed"] += 1
                     stats["questions_generated"] += chunk_result["generated"]
+                    stats["questions_created"] += chunk_result["accepted"]
                     stats["questions_accepted"] += chunk_result["accepted"]
                     stats["questions_rejected"] += chunk_result["rejected"]
 
@@ -114,7 +135,7 @@ class QuestionService:
         logger.info(
             f"Question generation complete: "
             f"{stats['chunks_processed']} processed, "
-            f"{stats['questions_accepted']} accepted, "
+            f"{stats['questions_created']} created, "
             f"{stats['chunks_failed']} failed "
             f"in {stats['duration_seconds']}s"
         )
@@ -131,14 +152,10 @@ class QuestionService:
         Returns:
             Dict with keys: skipped, generated, accepted, rejected.
         """
-        existing = HypotheticalQuestion.objects.filter(
-            chunk=chunk, validation_status="accepted"
-        )
-
         # ── Idempotency check ─────────────────────────────────
-        if not force and existing.exists():
+        if not force and HypotheticalQuestion.objects.filter(chunk=chunk).exists():
             logger.debug(
-                f"Chunk {chunk.id} already has {existing.count()} questions, skipping"
+                f"Chunk {chunk.id} already has questions, skipping"
             )
             return {"skipped": True, "generated": 0, "accepted": 0, "rejected": 0}
 
@@ -163,13 +180,14 @@ class QuestionService:
         model_name = self.generator.llm_client.model_name
 
         with transaction.atomic():
-            # Persist accepted questions
+            # Persist accepted / valid questions
             for q in accepted:
                 HypotheticalQuestion.objects.create(
                     chunk=chunk,
                     question=q,
                     generation_model=model_name,
-                    validation_status="accepted",
+                    validation_status="VALID",
+                    validation_reason="Passed basic validation",
                 )
 
             # Persist rejected questions (for audit)
@@ -178,7 +196,8 @@ class QuestionService:
                     chunk=chunk,
                     question=r["question"],
                     generation_model=model_name,
-                    validation_status="rejected",
+                    validation_status="REJECTED",
+                    validation_reason=r["reason"],
                     rejection_reason=r["reason"],
                 )
 
@@ -199,10 +218,13 @@ class QuestionService:
     def _empty_stats() -> dict:
         return {
             "chunks_total": 0,
+            "chunks_already_processed": 0,
+            "chunks_new": 0,
             "chunks_processed": 0,
             "chunks_skipped": 0,
             "chunks_failed": 0,
             "questions_generated": 0,
+            "questions_created": 0,
             "questions_accepted": 0,
             "questions_rejected": 0,
             "failed_chunk_ids": [],

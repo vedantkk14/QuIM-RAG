@@ -2,7 +2,7 @@
 Django management command to generate hypothetical questions from chunks.
 
 Usage:
-    python manage.py generate_questions              # skip existing
+    python manage.py generate_questions              # incremental / skip existing
     python manage.py generate_questions --force       # regenerate all
     python manage.py generate_questions --doc-id 5    # specific document
 """
@@ -14,8 +14,8 @@ from retrieval.question_service import QuestionService
 
 class Command(BaseCommand):
     help = (
-        "Generate hypothetical questions for all processed document chunks "
-        "using the configured LLM. Questions are validated and persisted."
+        "Generate hypothetical questions for document chunks using the configured LLM. "
+        "Incremental & idempotent: skips chunks that already have generated questions."
     )
 
     def add_arguments(self, parser):
@@ -37,14 +37,14 @@ class Command(BaseCommand):
         doc_id = options["doc_id"]
 
         self.stdout.write(self.style.NOTICE(
-            "\n╔══════════════════════════════════════════════╗\n"
-            "║   QuIM-RAG — Hypothetical Question Generator ║\n"
-            "╚══════════════════════════════════════════════╝\n"
+            "\n+==============================================+\n"
+            "|   QuIM-RAG - Hypothetical Question Generator |\n"
+            "+==============================================+\n"
         ))
 
         if force:
             self.stdout.write(self.style.WARNING(
-                "⚠  Force mode: existing questions will be regenerated.\n"
+                "[!] Force mode: existing questions will be regenerated.\n"
             ))
 
         if doc_id:
@@ -54,8 +54,8 @@ class Command(BaseCommand):
             pct = ((idx + 1) / total) * 100
             self.stdout.write(
                 f"  [{idx + 1}/{total}] ({pct:.0f}%) "
-                f"Processing chunk {chunk.id} "
-                f"— {chunk.document.title} (idx {chunk.chunk_index})",
+                f"Generating for chunk {chunk.id} "
+                f"(doc: {chunk.document.title}, idx: {chunk.chunk_index})",
                 ending="\r",
             )
             self.stdout.flush()
@@ -68,33 +68,34 @@ class Command(BaseCommand):
                 progress_callback=progress,
             )
 
-            # Clear the progress line
+            # Clear progress line if any
             self.stdout.write(" " * 120, ending="\r")
 
+            if stats["chunks_new"] == 0 and not force:
+                self.stdout.write(self.style.SUCCESS(
+                    f"\nTotal chunks: {stats['chunks_total']}\n"
+                    f"Already processed: {stats['chunks_already_processed']}\n"
+                    f"New chunks: 0\n\n"
+                    f"No new chunks require question generation.\n"
+                ))
+                return
+
             self.stdout.write(self.style.SUCCESS(
-                f"\n✓ Question generation complete!\n"
-                f"\n"
-                f"  ┌─────────────────────────────────────┐\n"
-                f"  │ Chunks total:        {stats['chunks_total']:>8,}       │\n"
-                f"  │ Chunks processed:    {stats['chunks_processed']:>8,}       │\n"
-                f"  │ Chunks skipped:      {stats['chunks_skipped']:>8,}       │\n"
-                f"  │ Chunks failed:       {stats['chunks_failed']:>8,}       │\n"
-                f"  │                                     │\n"
-                f"  │ Questions generated: {stats['questions_generated']:>8,}       │\n"
-                f"  │ Questions accepted:  {stats['questions_accepted']:>8,}       │\n"
-                f"  │ Questions rejected:  {stats['questions_rejected']:>8,}       │\n"
-                f"  │                                     │\n"
-                f"  │ Duration:            {stats['duration_seconds']:>7.1f}s       │\n"
-                f"  └─────────────────────────────────────┘\n"
+                f"\nTotal chunks: {stats['chunks_total']}\n"
+                f"Already processed: {stats['chunks_already_processed']}\n"
+                f"New chunks: {stats['chunks_new']}\n"
+                f"Generated: {stats['chunks_processed']}\n"
+                f"Questions created: {stats['questions_created']}\n"
+                f"Failures: {stats['chunks_failed']}\n"
             ))
 
             if stats["failed_chunk_ids"]:
                 self.stderr.write(self.style.ERROR(
-                    f"\n  Failed chunk IDs: {stats['failed_chunk_ids']}\n"
+                    f"Failed chunk IDs: {stats['failed_chunk_ids']}\n"
                 ))
 
         except Exception as e:
             self.stderr.write(self.style.ERROR(
-                f"\n✗ Question generation failed: {e}\n"
+                f"\n[ERROR] Question generation failed: {e}\n"
             ))
             raise

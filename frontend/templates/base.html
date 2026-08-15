@@ -710,7 +710,7 @@
                                         <div class="q-item-text">
                                             <span class="q-item-num">Q${idx + 1}.</span>${escHtml(q.question)}
                                         </div>
-                                        <span class="badge ${q.status === 'accepted' ? 'badge-processed' : 'badge-failed'}" style="font-size:9px; padding:2px 5px; flex-shrink:0;">${escHtml(q.status)}</span>
+                                        <span class="badge ${(q.status && (q.status.toUpperCase() === 'VALID' || q.status.toLowerCase() === 'accepted')) ? 'badge-processed' : 'badge-failed'}" style="font-size:9px; padding:2px 6px; flex-shrink:0;" title="${escHtml(q.validation_reason || q.status)}">${escHtml(q.status ? q.status.toUpperCase() : 'VALID')}</span>
                                     </div>
                                 `).join('')}
                             </div>

@@ -10,11 +10,11 @@ class HypotheticalQuestionAdmin(admin.ModelAdmin):
         "question_preview",
         "generation_model",
         "validation_status",
-        "rejection_reason",
+        "validation_reason",
         "created_at",
     ]
     list_filter = ["validation_status", "generation_model"]
-    search_fields = ["question"]
+    search_fields = ["question", "validation_reason"]
     raw_id_fields = ["chunk"]
     readonly_fields = ["created_at"]
 

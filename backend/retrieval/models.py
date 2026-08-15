@@ -2,6 +2,7 @@
 Retrieval app models.
 
 Phase 3: HypotheticalQuestion — stores LLM-generated questions mapped to chunks.
+Phase 4: Basic Hypothetical Question Validation — validation status & reason tracking.
 """
 
 from django.db import models
@@ -17,6 +18,8 @@ class HypotheticalQuestion(models.Model):
     """
 
     VALIDATION_CHOICES = [
+        ("VALID", "Valid"),
+        ("REJECTED", "Rejected"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
     ]
@@ -34,14 +37,20 @@ class HypotheticalQuestion(models.Model):
     validation_status = models.CharField(
         max_length=10,
         choices=VALIDATION_CHOICES,
-        default="accepted",
+        default="VALID",
         db_index=True,
+    )
+    validation_reason = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Reason for validation result (passed or rejected).",
     )
     rejection_reason = models.CharField(
         max_length=255,
         blank=True,
         default="",
-        help_text="Reason for rejection, if validation_status is 'rejected'.",
+        help_text="Reason for rejection, if validation_status is 'rejected' or 'REJECTED'.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -61,3 +70,8 @@ class HypotheticalQuestion(models.Model):
     def document(self):
         """Convenience accessor for the parent document."""
         return self.chunk.document
+
+    @property
+    def is_valid(self) -> bool:
+        """Return True if question passed validation."""
+        return self.validation_status in ("VALID", "accepted")

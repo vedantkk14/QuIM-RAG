@@ -206,6 +206,7 @@ def document_detail_api(request, doc_id):
                         "id": q.id,
                         "question": q.question,
                         "status": q.validation_status,
+                        "validation_reason": q.validation_reason or q.rejection_reason or ("Passed basic validation" if q.is_valid else ""),
                         "rejection_reason": q.rejection_reason,
                         "model": q.generation_model,
                     }
